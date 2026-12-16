@@ -61,7 +61,7 @@ export async function companion(req, env) {
     }
     return json({ reply: (reply || '').trim() || '…' });
   } catch (e) {
-    return json({ error: 'The AI could not answer right now. Please try again.' }, 502);
+    return json({ error: 'AI error: ' + ((e && e.message) || String(e)) }, 502);
   }
 }
 
