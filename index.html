@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Companion</title>
+<style>
+:root{--bg:#f6eef0;--ink:#2a1d22;--muted:#7a6670;--accent:#c2456b;--accent2:#7a4fd6;--glass:rgba(255,255,255,.6);--glass2:rgba(255,255,255,.82);--line:rgba(255,255,255,.8);--me:#c2456b;--meink:#fff;--shadow:0 8px 32px rgba(120,40,70,.15);color-scheme:light;
+  padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0);box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--bg:#171116;--ink:#f5e9ee;--muted:#b49aa6;--accent:#ee7096;--glass:rgba(40,26,34,.6);--glass2:rgba(40,26,34,.85);--line:rgba(255,255,255,.1);--me:#b13a62;--shadow:0 8px 32px rgba(0,0,0,.45);color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali","Noto Naskh Arabic",sans-serif;overflow:hidden}
+body::before{content:"";position:fixed;inset:-15%;z-index:-1;background:radial-gradient(38% 34% at 15% 18%,rgba(194,69,107,.35),transparent 70%),radial-gradient(34% 34% at 88% 12%,rgba(122,79,214,.3),transparent 70%),radial-gradient(45% 40% at 70% 90%,rgba(255,170,120,.28),transparent 70%);animation:drift 20s ease-in-out infinite}
+@keyframes drift{50%{transform:translate(3%,-2%) scale(1.06)}}
+.app{display:flex;flex-direction:column;height:100%;max-width:820px;margin:0 auto;padding:.6rem}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--line);box-shadow:var(--shadow)}
+header{display:flex;align-items:center;gap:.7rem;padding:.6rem .9rem;border-radius:1.1rem}
+.av{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff;font-weight:700;font-size:1.2rem;position:relative;animation:pop .7s both}
+.av::after{content:"";position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:#35c46a;border:2px solid var(--bg)}
+header h1{font-size:1.05rem;margin:0;line-height:1.2}header small{color:var(--muted)}
+header .sp{flex:1}
+.ib{font:inherit;border:0;background:var(--glass2);color:var(--ink);width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:1.1rem;transition:transform .15s}
+.ib:hover{transform:scale(1.08)}.ib:active{transform:scale(.94)}
+#chat{flex:1;overflow-y:auto;padding:1rem .3rem;display:flex;flex-direction:column;gap:.55rem;scroll-behavior:smooth}
+.m{max-width:82%;padding:.65rem .9rem;border-radius:1.1rem;white-space:pre-wrap;word-wrap:break-word;animation:up .3s both}
+.m.her{align-self:flex-start;background:var(--glass2);border:1px solid var(--line);border-bottom-left-radius:.3rem}
+.m.me{align-self:flex-end;background:var(--me);color:var(--meink);border-bottom-right-radius:.3rem}
+.m.note{align-self:center;font-size:.85rem;color:var(--muted);background:none;padding:.2rem}
+.m time{display:block;font-size:.7rem;opacity:.6;margin-top:.15rem}
+.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:b 1.1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}@keyframes pop{from{opacity:0;transform:scale(.7)}}
+form{display:flex;gap:.5rem;align-items:flex-end;padding:.5rem;border-radius:1.4rem}
+textarea{flex:1;font:inherit;color:var(--ink);background:transparent;border:0;outline:0;resize:none;max-height:140px;padding:.55rem .5rem}
+.send{background:var(--accent);color:#fff}.mic.on{background:#d33;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(221,51,51,.15)}}
+.foot{text-align:center;font-size:.72rem;color:var(--muted);padding:.3rem}
+#panel{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:none;justify-content:flex-end;z-index:9}
+#panel.open{display:flex}
+.side{width:min(380px,100%);height:100%;overflow:auto;padding:1.1rem;background:var(--glass2);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);animation:slide .3s both}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.side h2{margin:.2rem 0 .8rem;font-size:1.15rem}.side h3{font-size:.95rem;margin:1.1rem 0 .4rem}
+.side label{display:block;font-size:.85rem;color:var(--muted);margin-top:.6rem}
+.side input,.side select{width:100%;font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:.6rem;padding:.5rem .7rem;margin-top:.2rem}
+.btn{font:inherit;font-weight:600;border:0;background:var(--accent);color:#fff;border-radius:.6rem;padding:.5rem .9rem;cursor:pointer;margin:.3rem .3rem 0 0}.btn.alt{background:var(--glass);color:var(--ink);border:1px solid var(--line)}.btn.red{background:#c0392b}
+.mem{display:flex;gap:.5rem;align-items:flex-start;background:var(--glass);border-radius:.6rem;padding:.4rem .6rem;margin:.3rem 0;font-size:.92rem}.mem span{flex:1}.mem button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.1rem}
+.small{font-size:.8rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="glass">
+    <div class="av" id="av">N</div>
+    <div><h1 id="hn">Noor</h1><small id="hs">online</small></div>
+    <div class="sp"></div>
+    <button class="ib" id="vbtn" title="Read her replies aloud" aria-pressed="false">🔈</button>
+    <button class="ib" id="sbtn" title="Settings and memories" aria-label="Settings">⚙️</button>
+  </header>
+  <div id="chat" role="log" aria-live="polite"></div>
+  <form class="glass" id="f">
+    <button type="button" class="ib mic" id="mic" title="Talk instead of typing" aria-label="Voice input">🎤</button>
+    <textarea id="t" rows="1" placeholder="Say something…" aria-label="Message"></textarea>
+    <button class="ib send" aria-label="Send">➤</button>
+  </form>
+  <div class="foot">She is an AI. Your chats are saved only on this device.</div>
+</div>
+
+<div id="panel"><div class="side" role="dialog" aria-label="Settings">
+  <h2>Settings</h2>
+  <label>Her name<input id="sher" maxlength="30"></label>
+  <label>What she calls you<input id="sme" maxlength="40" placeholder="Your name or a sweet name"></label>
+  <label>How she talks<select id="stone"><option value="partner">Loving partner</option><option value="friend">Best friend</option><option value="assistant">Helpful assistant</option></select></label>
+  <label>I speak to her in<select id="slang"><option value="en-US">English</option><option value="bn-BD">বাংলা (Bangla)</option><option value="ar-SA">العربية (Arabic)</option></select></label>
+  <label>Access code (the one you set on the server)<input id="scode" type="password" autocomplete="off"></label>
+  <h3>What she remembers about you</h3>
+  <div id="mems"></div>
+  <input id="mnew" placeholder="Add a memory, then press Enter">
+  <p class="small">Tip: type “remember that …” in the chat and she will save it.</p>
+  <h3>Your data</h3>
+  <button class="btn alt" id="exp">Download chat</button><button class="btn alt" id="clr">Clear chat</button><button class="btn red" id="del">Delete everything</button>
+  <p class="small">Everything is stored only in this browser. Messages are sent to your AI service to get her answers.</p>
+  <button class="btn" id="close" style="margin-top:1rem">Done</button>
+</div></div>
+
+<script>
+(function(){
+var K='cmp-v1',$=function(i){return document.getElementById(i)};
+var S={p:{her:'Noor',me:'',tone:'partner',voice:false,lang:'en-US',code:''},mem:[],chat:[]};
+try{var o=JSON.parse(localStorage.getItem(K)||'null');if(o){S.p=Object.assign(S.p,o.p||{});S.mem=o.mem||[];S.chat=o.chat||[]}}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function esc(s){return s.replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function tm(t){return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+var chat=$('chat'),busy=false;
+
+function paintHead(){$('hn').textContent=S.p.her;$('av').textContent=(S.p.her||'N').charAt(0).toUpperCase();document.title=S.p.her+' · My Companion';
+  $('vbtn').textContent=S.p.voice?'🔊':'🔈';$('vbtn').setAttribute('aria-pressed',S.p.voice)}
+function bubble(m){var d=document.createElement('div');d.className='m '+(m.role==='user'?'me':m.role==='note'?'note':'her');
+  d.innerHTML=esc(m.content)+(m.role==='note'?'':'<time>'+tm(m.t||Date.now())+'</time>');chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function render(){chat.innerHTML='';S.chat.forEach(bubble);
+  if(!S.chat.length){bubble({role:'assistant',t:Date.now(),content:S.p.me?('Hi '+S.p.me+'. I am so happy you are here. How are you feeling today?'):('Hi, I am '+S.p.her+'. I am so happy to meet you. What should I call you?')})}}
+function typing(){var d=document.createElement('div');d.className='m her';d.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+
+function speak(t){
+  if(!S.p.voice||!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);
+  u.lang=/[\u0980-\u09FF]/.test(t)?'bn-BD':/[\u0600-\u06FF]/.test(t)?'ar-SA':'en-US';u.rate=.95;speechSynthesis.speak(u);
+}
+
+function send(text){
+  text=(text||'').trim();if(!text||busy)return;
+  var r=/^(?:please\s+)?remember(?:\s+that)?[:,]?\s+(.{3,})/i.exec(text);
+  S.chat.push({role:'user',content:text,t:Date.now()});bubble(S.chat[S.chat.length-1]);
+  if(r){S.mem.push(r[1].trim().slice(0,200));var n={role:'note',content:'💗 Saved to memory'};bubble(n)}
+  save();busy=true;var ty=typing();$('hs').textContent='typing…';
+  fetch('/api/companion',{method:'POST',headers:{'Content-Type':'application/json','x-access-code':S.p.code||''},
+    body:JSON.stringify({messages:S.chat.filter(function(m){return m.role!=='note'}).slice(-24).map(function(m){return {role:m.role,content:m.content}}),profile:{her:S.p.her,me:S.p.me,tone:S.p.tone},memories:S.mem})})
+  .then(function(x){return x.json().catch(function(){return {}}).then(function(j){return {ok:x.ok,s:x.status,j:j}})})
+  .then(function(o){
+    ty.remove();busy=false;$('hs').textContent='online';
+    if(!o.ok){var msg=o.s===401?'The access code is missing or wrong. Open ⚙️ and type it in.':(o.j.error||'Something went wrong. Please try again.');bubble({role:'note',content:'⚠️ '+msg});if(o.s===401)open();return}
+    var m={role:'assistant',content:o.j.reply,t:Date.now()};S.chat.push(m);save();bubble(m);speak(m.content);
+  }).catch(function(){ty.remove();busy=false;$('hs').textContent='online';bubble({role:'note',content:'⚠️ I cannot reach the server. Check your internet.'})});
+}
+
+$('f').addEventListener('submit',function(e){e.preventDefault();var t=$('t').value;$('t').value='';$('t').style.height='';send(t)});
+$('t').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}});
+$('t').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'});
+$('vbtn').addEventListener('click',function(){S.p.voice=!S.p.voice;if(!S.p.voice&&window.speechSynthesis)speechSynthesis.cancel();save();paintHead()});
+
+/* voice input */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null;
+if(!SR)$('mic').style.display='none';
+$('mic').addEventListener('click',function(){
+  var b=this;if(rec){rec.stop();return}
+  rec=new SR();rec.lang=S.p.lang;rec.interimResults=false;b.classList.add('on');
+  rec.onresult=function(e){$('t').value=(($('t').value?$('t').value+' ':'')+e.results[0][0].transcript).trim()};
+  rec.onend=function(){b.classList.remove('on');rec=null;if($('t').value.trim())$('f').requestSubmit()};
+  rec.onerror=function(){b.classList.remove('on');rec=null};
+  try{rec.start()}catch(x){b.classList.remove('on');rec=null}
+});
+
+/* settings */
+function memList(){var m=$('mems');m.innerHTML='';
+  if(!S.mem.length){m.innerHTML='<p class="small">Nothing yet.</p>';return}
+  S.mem.forEach(function(t,i){var d=document.createElement('div');d.className='mem';d.innerHTML='<span>'+esc(t)+'</span><button aria-label="Delete memory">✕</button>';
+    d.querySelector('button').onclick=function(){S.mem.splice(i,1);save();memList()};m.appendChild(d)})}
+function open(){$('sher').value=S.p.her;$('sme').value=S.p.me;$('stone').value=S.p.tone;$('slang').value=S.p.lang;$('scode').value=S.p.code;memList();$('panel').classList.add('open')}
+function close(){S.p.her=$('sher').value.trim()||'Noor';S.p.me=$('sme').value.trim();S.p.tone=$('stone').value;S.p.lang=$('slang').value;S.p.code=$('scode').value;save();paintHead();$('panel').classList.remove('open');if(!S.chat.length)render()}
+$('sbtn').onclick=open;$('close').onclick=close;$('panel').addEventListener('click',function(e){if(e.target.id==='panel')close()});
+$('mnew').addEventListener('keydown',function(e){if(e.key==='Enter'&&this.value.trim()){S.mem.push(this.value.trim().slice(0,200));this.value='';save();memList()}});
+$('exp').onclick=function(){var t=S.chat.map(function(m){return (m.role==='user'?'Me':S.p.her)+' ['+new Date(m.t).toLocaleString()+']: '+m.content}).join('\n\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='chat.txt';a.click()};
+$('clr').onclick=function(){if(confirm('Clear the chat? Her memories stay.')){S.chat=[];save();render()}};
+$('del').onclick=function(){if(confirm('Delete the chat, memories and settings from this device?')){try{localStorage.removeItem(K)}catch(e){}location.reload()}};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+
+paintHead();render();
+})();
+</script>
+</body>
+</html>
+
+

@@ -1,0 +1,16 @@
+{
+  "name": "my-companion",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // Put the companion page in the "public" folder and name it index.html
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  // Free Cloudflare AI (used when you have no OPENROUTER_KEY)
+  "ai": {
+    "binding": "AI"
+  }
+}
