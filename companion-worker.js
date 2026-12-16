@@ -8,9 +8,30 @@
      ACCESS_CODE     (secret)  a password only you know, so nobody else can use your AI
      OPENROUTER_KEY  (secret)  optional. With it, the Worker uses OpenRouter (Dolphin and many other models)
      MODEL           (text)    optional. A model name, for example  cognitivecomputations/dolphin3.0-mistral-24b
-   With no OPENROUTER_KEY it uses the free Cloudflare Workers AI instead (needs  [ai] binding = "AI"  in wrangler.toml). */
+   With no OPENROUTER_KEY it uses the free Cloudflare Workers AI instead (needs  [ai] binding = "AI"  in wrangler.toml).
+
+   UPDATE: Cloudflare retired @cf/meta/llama-3.1-8b-instruct on 2026-05-30.
+   The Workers AI path now uses non-deprecated models and automatically falls back
+   to the next one if a model is retired or missing. */
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+// Workers AI models, tried in order. Check https://developers.cloudflare.com/workers-ai/models/ if these ever stop working.
+const CF_DEFAULT_MODELS = [
+  '@cf/meta/llama-3.1-8b-instruct-fast',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+];
+
+// Retired names. If the MODEL variable in the dashboard still holds one of these, it is ignored.
+const DEPRECATED_CF_MODELS = new Set([
+  '@cf/meta/llama-3.1-8b-instruct',
+  '@cf/meta/llama-3.1-8b-instruct-awq',
+  '@cf/meta/llama-3-8b-instruct',
+  '@cf/meta/llama-3-8b-instruct-awq',
+  '@cf/meta/llama-3.1-70b-instruct',
+  '@hf/meta-llama/meta-llama-3-8b-instruct'
+]);
+const isDeprecatedModel = m => !m || DEPRECATED_CF_MODELS.has(m) || /infire/i.test(m);
 
 function buildPrompt(p, memories) {
   const her = (p.her || 'Noor').slice(0, 30), me = (p.me || '').slice(0, 40);
@@ -30,6 +51,29 @@ function buildPrompt(p, memories) {
     'Romance stays tender and never explicit.',
     memories.length ? 'Memories about him:\n- ' + memories.slice(-40).map(m => String(m).slice(0, 200)).join('\n- ') : 'You do not have any memories about him yet. Get to know him.'
   ].join('\n');
+}
+
+// Runs Workers AI, trying each model until one works.
+async function runWorkersAI(env, messages) {
+  const models = [];
+  if (!isDeprecatedModel(env.MODEL)) models.push(env.MODEL);
+  for (const m of CF_DEFAULT_MODELS) if (!models.includes(m)) models.push(m);
+
+  let lastErr;
+  for (const model of models) {
+    try {
+      const r = await env.AI.run(model, { messages, max_tokens: 500, temperature: 0.85 });
+      const text = (r && r.response) || (r && r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';
+      if (text) return text;
+      lastErr = new Error('Empty reply from ' + model);
+    } catch (e) {
+      lastErr = e;
+      const msg = (e && e.message) || String(e);
+      // Only move on to the next model if this one is retired, missing or unavailable
+      if (!/deprecat|not found|no such model|unknown model|5028|5007|model.*(unavailable|not available)/i.test(msg)) throw e;
+    }
+  }
+  throw lastErr || new Error('No Workers AI model is available');
 }
 
 export async function companion(req, env) {
@@ -54,8 +98,7 @@ export async function companion(req, env) {
       if (!r.ok) return json({ error: (j.error && j.error.message) || 'The AI service refused the request' }, 502);
       reply = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
     } else if (env.AI) {
-      const r = await env.AI.run(env.MODEL || '@cf/meta/llama-3.1-8b-instruct', { messages, max_tokens: 500, temperature: 0.85 });
-      reply = r.response;
+      reply = await runWorkersAI(env, messages);
     } else {
       return json({ error: 'No AI is connected. Add OPENROUTER_KEY, or an AI binding.' }, 500);
     }
@@ -72,6 +115,3 @@ export default {
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
   }
 };
-
-
-
