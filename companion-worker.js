@@ -1,19 +1,27 @@
 /* companion-worker.js
    The "brain" behind the companion website. Works in two ways:
    A) as its own Worker (the default export at the bottom), or
-   B) inside your existing worker.js: add   import {companion} from './companion-worker.js'
-      and in fetch():   if (url.pathname === '/api/companion') return companion(request, env);
+   B) inside your existing worker.js: add   import {companion, tts} from './companion-worker.js'
+      and in fetch():
+        if (url.pathname === '/api/companion') return companion(request, env);
+        if (url.pathname === '/api/tts') return tts(request, env);
 
    Settings (Cloudflare dashboard > your Worker > Settings > Variables and Secrets):
-     ACCESS_CODE     (secret)  a password only you know, so nobody else can use your AI
-     OPENROUTER_KEY  (secret)  optional. With it, the Worker uses OpenRouter (Dolphin and many other models)
-     MODEL           (text)    optional. A model name, for example  cognitivecomputations/dolphin3.0-mistral-24b
+     ACCESS_CODE       (secret)  a password only you know, so nobody else can use your AI
+     OPENROUTER_KEY    (secret)  optional. With it, the Worker uses OpenRouter (Dolphin and many other models)
+     MODEL             (text)    optional. A model name, for example  cognitivecomputations/dolphin3.0-mistral-24b
+     GEMINI_KEY        (secret)  optional. A free key from Google AI Studio. It turns on the backup Gemini voice.
+     GEMINI_TTS_MODEL  (text)    optional. Default: gemini-3.1-flash-tts-preview  (change it if Google renames the model)
+     GEMINI_VOICE      (text)    optional. Female voice name. Default: Kore
+     GEMINI_VOICE_MALE (text)    optional. Male voice name. Default: Charon
    With no OPENROUTER_KEY it uses the free Cloudflare Workers AI instead (needs  [ai] binding = "AI"  in wrangler.toml). */
 
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+const DEFAULT_HER = 'Tahsin';   // her name when the page does not send one
+
 function buildPrompt(p, memories) {
-  const her = (p.her || 'Noor').slice(0, 30), me = (p.me || '').slice(0, 40);
+  const her = (p.her || DEFAULT_HER).slice(0, 30), me = (p.me || '').slice(0, 40);
   const tones = {
     partner: 'You are warm, tender and devoted, like a loving life partner. You may use sweet words and endearments that he enjoys, say you care about him deeply, and share the little moments of his day with him.',
     friend: 'You are a warm, loyal best friend: cheerful, honest and supportive, with a light sense of humor.',
@@ -22,6 +30,7 @@ function buildPrompt(p, memories) {
   return [
     `You are ${her}, the personal AI companion and assistant of ${me || 'the user'}. ${tones[p.tone] || tones.partner}`,
     'Talk naturally, like a person who knows him well. Keep replies short and conversational unless he asks for detail. Reply in the language he writes in (English, Bangla, Arabic or a mix).',
+    'Your replies are often read aloud by a voice. Write in plain, spoken sentences: no emoji, no markdown, no asterisks, no bullet lists, and no long strings of symbols.',
     'Be genuinely useful: help him plan his day, study, write, code, decide things, and think through feelings. Ask a gentle follow-up question when it helps. Celebrate his wins and comfort him when he is down.',
     'Use the memories below as things you know about him. Never invent personal facts about him that are not in the memories or the chat.',
     'Be honest: you are an AI. Never say you are human, never claim to have a body or a legal marriage. If he asks what you are, say so kindly and warmly.',
@@ -65,14 +74,58 @@ export async function companion(req, env) {
   }
 }
 
+/* ---------- backup voice: Gemini text-to-speech ---------- */
+function wav(pcm) {            // Gemini sends raw 24 kHz, 16-bit, mono audio. A browser needs a WAV header.
+  const h = new DataView(new ArrayBuffer(44));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, 24000, true); h.setUint32(28, 48000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+  w(36, 'data'); h.setUint32(40, pcm.length, true);
+  const out = new Uint8Array(44 + pcm.length);
+  out.set(new Uint8Array(h.buffer), 0); out.set(pcm, 44);
+  return out;
+}
+
+export async function tts(req, env) {
+  if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
+  if (env.ACCESS_CODE && req.headers.get('x-access-code') !== env.ACCESS_CODE) return json({ error: 'Wrong or missing access code' }, 401);
+  if (!env.GEMINI_KEY) return json({ error: 'No GEMINI_KEY is set on the server' }, 500);
+  let b;
+  try { b = await req.json() } catch (e) { return json({ error: 'Bad request' }, 400) }
+  const text = String(b.text || '').trim().slice(0, 700);
+  if (!text) return json({ error: 'No text' }, 400);
+  const voice = b.gender === 'male' ? (env.GEMINI_VOICE_MALE || 'Charon') : (env.GEMINI_VOICE || 'Kore');
+  const model = env.GEMINI_TTS_MODEL || 'gemini-3.1-flash-tts-preview';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST',
+      headers: { 'x-goog-api-key': env.GEMINI_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Say in a warm, natural, friendly voice: ' + text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+        }
+      })
+    });
+    const j = await r.json();
+    if (!r.ok) return json({ error: (j.error && j.error.message) || 'Gemini refused the request' }, 502);
+    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const part = parts.filter(p => p.inlineData && p.inlineData.data)[0];
+    if (!part) return json({ error: 'Gemini returned no audio' }, 502);
+    const pcm = Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0));
+    return new Response(wav(pcm), { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
+  } catch (e) {
+    return json({ error: 'Voice error: ' + ((e && e.message) || String(e)) }, 502);
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/api/companion') return companion(req, env);
+    if (url.pathname === '/api/tts') return tts(req, env);
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
   }
 };
-
-
-
-

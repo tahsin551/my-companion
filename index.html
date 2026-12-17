@@ -61,8 +61,8 @@ textarea{flex:1;font:inherit;color:var(--ink);background:transparent;border:0;ou
 <body>
 <div class="app">
   <header class="glass">
-    <div class="av" id="av" title="Change profile picture">N</div>
-    <div><h1 id="hn">Noor</h1><small id="hs">online</small></div>
+    <div class="av" id="av" title="Change profile picture">T</div>
+    <div><h1 id="hn">Tahsin</h1><small id="hs">online</small></div>
     <div class="sp"></div>
     <button class="ib" id="vbtn" title="Read her replies aloud" aria-pressed="false">🔈</button>
     <button class="ib" id="sbtn" title="Settings and memories" aria-label="Settings">⚙️</button>
@@ -84,13 +84,14 @@ textarea{flex:1;font:inherit;color:var(--ink);background:transparent;border:0;ou
 <div id="panel"><div class="side" role="dialog" aria-label="Settings">
   <h2>Settings</h2>
   <h3 style="margin-top:0">Profile picture</h3>
-  <div class="avrow"><div class="avp" id="avp">N</div>
+  <div class="avrow"><div class="avp" id="avp">T</div>
     <div><button class="btn alt" type="button" id="avchg">Change picture</button><button class="btn alt" type="button" id="avrm">Remove</button></div></div>
   <label>Her name<input id="sher" maxlength="30"></label>
   <label>What she calls you<input id="sme" maxlength="40" placeholder="Your name or a sweet name"></label>
   <label>How she talks<select id="stone"><option value="partner">Loving partner</option><option value="friend">Best friend</option><option value="assistant">Helpful assistant</option></select></label>
   <label>Her voice<select id="svoice"><option value="female">Female voice</option><option value="male">Male voice</option></select></label>
   <button class="btn alt" type="button" id="vtest">▶ Test voice</button>
+  <p class="small">She uses a Siri-like voice from your device. If your device has none, she uses the Gemini voice from your server.</p>
   <label>I speak to her in<select id="slang"><option value="en-US">English</option><option value="bn-BD">বাংলা (Bangla)</option><option value="ar-SA">العربية (Arabic)</option></select></label>
   <label>Access code (the one you set on the server)<input id="scode" type="password" autocomplete="off"></label>
   <h3>What she remembers about you</h3>
@@ -107,8 +108,12 @@ textarea{flex:1;font:inherit;color:var(--ink);background:transparent;border:0;ou
 <script>
 (function(){
 var K='cmp-v1',$=function(i){return document.getElementById(i)};
-var S={p:{her:'Noor',me:'',tone:'partner',voice:false,lang:'en-US',code:'',vg:'female',avatar:''},mem:[],chat:[]};
+var DEFAULT_HER='Tahsin';
+var S={p:{her:DEFAULT_HER,me:'',tone:'partner',voice:false,lang:'en-US',code:'',vg:'female',avatar:''},mem:[],chat:[]};
 try{var o=JSON.parse(localStorage.getItem(K)||'null');if(o){S.p=Object.assign(S.p,o.p||{});S.mem=o.mem||[];S.chat=o.chat||[]}}catch(e){}
+/* move old saved settings to the new defaults */
+if(!S.p.her||S.p.her==='Noor')S.p.her=DEFAULT_HER;
+if(S.p.me==='Tahsin')S.p.me='';
 /* if storage is full, drop the oldest photos first so text is never lost */
 function save(){for(var n=0;n<200;n++){try{localStorage.setItem(K,JSON.stringify(S));return}catch(e){
   var i=-1;for(var j=0;j<S.chat.length;j++){if(S.chat[j].img){i=j;break}}
@@ -134,7 +139,7 @@ function shrink(file,max,crop,q,cb){
 function paintAvatar(el){
   el.textContent='';
   if(S.p.avatar){var i=document.createElement('img');i.src=S.p.avatar;i.alt='';el.appendChild(i)}
-  else el.textContent=(S.p.her||'N').charAt(0).toUpperCase()}
+  else el.textContent=(S.p.her||'T').charAt(0).toUpperCase()}
 function paintHead(){$('hn').textContent=S.p.her;paintAvatar($('av'));paintAvatar($('avp'));document.title=S.p.her+' · My Companion';
   $('vbtn').textContent=S.p.voice?'🔊':'🔈';$('vbtn').setAttribute('aria-pressed',S.p.voice)}
 
@@ -150,13 +155,31 @@ function render(){chat.innerHTML='';S.chat.forEach(bubble);
 function typing(){var d=document.createElement('div');d.className='m her';d.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
 $('lb').onclick=function(){this.classList.remove('open')};
 
-/* voice output: female or male */
+/* ---------- her voice ----------
+   1) a Siri-like voice from the device (Apple voices first, then Aria, Jenny, Google US English)
+   2) if the device has no good match, the Gemini voice from your server (/api/tts)
+   3) if that fails too, any voice the browser has */
+var HAS_TTS='speechSynthesis' in window;
 var voices=[];
-function loadVoices(){if('speechSynthesis' in window)voices=speechSynthesis.getVoices()||[]}
-loadVoices();if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=loadVoices;
+function loadVoices(){if(HAS_TTS)voices=speechSynthesis.getVoices()||[]}
+loadVoices();if(HAS_TTS)speechSynthesis.onvoiceschanged=loadVoices;
+var SIRI_F=[/siri/i,/^samantha/i,/^ava\b/i,/^allison/i,/^nicky/i,/^serena/i,/^susan/i,/^karen/i,/aria/i,/jenny/i,/google us english/i];
+var SIRI_M=[/^aaron/i,/^alex/i,/^daniel/i,/^fred/i,/^tom\b/i,/guy/i,/^david/i,/^mark/i,/google uk english male/i];
 var FEM=/female|woman|zira|aria|jenny|samantha|hazel|susan|karen|moira|tessa|victoria|fiona|heera|nabanita|tanishaa|salma|zariyah|laila|hoda|amira/i;
 var MALE=/\bmale\b|david|mark|guy|alex|daniel|george|james|pradeep|bashkar|hamed|naayf|maged|tarik|majed/i;
+function pickEnglish(){
+  var en=voices.filter(function(v){return v.lang&&/^en/i.test(v.lang.replace('_','-'))});
+  var list=S.p.vg==='male'?SIRI_M:SIRI_F;
+  for(var i=0;i<list.length;i++){
+    var re=list[i];
+    var f=en.filter(function(v){return re.test(v.name)});
+    if(f.length){var us=f.filter(function(v){return /^en[-_]US/i.test(v.lang)})[0];return us||f[0]}
+  }
+  return null}
 function pickVoice(lang){
+  if(!HAS_TTS)return {voice:null,exact:false};
+  if(!voices.length)loadVoices();
+  if(lang==='en-US'){var s=pickEnglish();if(s)return {voice:s,exact:true}}
   var base=lang.slice(0,2).toLowerCase();
   var c=voices.filter(function(v){return v.lang&&v.lang.toLowerCase().indexOf(base)===0});
   var want=S.p.vg==='male'
@@ -164,15 +187,42 @@ function pickVoice(lang){
     :c.filter(function(v){return FEM.test(v.name)});
   if(want.length)return {voice:want[0],exact:true};
   return {voice:c[0]||null,exact:false}}
+/* remove emoji and symbols so the voice sounds smooth */
+function cleanSpeech(t){
+  return String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\uFE0F\u200D]/gu,' ')
+    .replace(/[*_#`~>|]+/g,' ').replace(/\s+/g,' ').trim()}
+
+/* one audio player, unlocked by a tap, so phones allow the Gemini voice to play later */
+var player=new Audio(),spTok=0;
+var SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlockAudio(){try{player.src=SILENT;var p=player.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+function stopSpeech(){spTok++;try{player.pause()}catch(e){}if(HAS_TTS)speechSynthesis.cancel()}
+function browserSpeak(t,lang,p){
+  if(!HAS_TTS)return;
+  var u=new SpeechSynthesisUtterance(t);u.lang=lang;
+  if(p.voice){u.voice=p.voice;u.lang=p.voice.lang||lang}
+  /* no matching male/female voice on this device: shift the pitch to suggest one */
+  u.pitch=p.exact?1:(S.p.vg==='male'?.7:1.1);
+  u.rate=(lang==='en-US'&&p.exact)?1:.95;speechSynthesis.speak(u)}
+function geminiSpeak(t,tok,fail){
+  fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json','x-access-code':S.p.code||''},body:JSON.stringify({text:t,gender:S.p.vg})})
+  .then(function(r){if(!r.ok)throw new Error('tts');return r.blob()})
+  .then(function(b){
+    if(tok!==spTok)return;
+    var url=URL.createObjectURL(b);
+    player.onended=function(){URL.revokeObjectURL(url)};
+    player.src=url;
+    var pr=player.play();
+    if(pr&&pr.catch)pr.catch(function(){if(tok===spTok)fail()})})
+  .catch(function(){if(tok===spTok)fail()})}
 function speak(t,force){
-  if((!force&&!S.p.voice)||!('speechSynthesis' in window))return;
-  speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);
+  if(!force&&!S.p.voice)return;
+  t=cleanSpeech(t);if(!t)return;
+  stopSpeech();var tok=spTok;
   var lang=/[\u0980-\u09FF]/.test(t)?'bn-BD':/[\u0600-\u06FF]/.test(t)?'ar-SA':'en-US';
-  u.lang=lang;var p=pickVoice(lang);
-  if(p.voice)u.voice=p.voice;
-  /* if this device has no matching male/female voice, shift the pitch to suggest one */
-  u.pitch=p.exact?1:(S.p.vg==='male'?.7:1.25);
-  u.rate=.95;speechSynthesis.speak(u)}
+  var p=pickVoice(lang);
+  if(p.exact){browserSpeak(t,lang,p);return}
+  geminiSpeak(t,tok,function(){browserSpeak(t,lang,p)})}
 
 function forServer(m){
   var c=m.content||'';
@@ -181,6 +231,7 @@ function forServer(m){
 
 function send(text,img){
   text=(text||'').trim();if((!text&&!img)||busy)return;
+  unlockAudio();
   var r=text?/^(?:please\s+)?remember(?:\s+that)?[:,]?\s+(.{3,})/i.exec(text):null;
   var um={role:'user',content:text,t:Date.now()};if(img)um.img=img;
   S.chat.push(um);bubble(um);
@@ -199,7 +250,7 @@ function send(text,img){
 $('f').addEventListener('submit',function(e){e.preventDefault();var t=$('t').value;$('t').value='';$('t').style.height='';send(t)});
 $('t').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('f').requestSubmit()}});
 $('t').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'});
-$('vbtn').addEventListener('click',function(){S.p.voice=!S.p.voice;if(!S.p.voice&&window.speechSynthesis)speechSynthesis.cancel();save();paintHead()});
+$('vbtn').addEventListener('click',function(){S.p.voice=!S.p.voice;unlockAudio();if(!S.p.voice)stopSpeech();save();paintHead()});
 
 /* photo upload: the text box becomes the caption */
 $('cam').addEventListener('click',function(){$('pf').click()});
@@ -224,6 +275,7 @@ var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null;
 if(!SR)$('mic').style.display='none';
 $('mic').addEventListener('click',function(){
   var b=this;if(rec){rec.stop();return}
+  unlockAudio();
   rec=new SR();rec.lang=S.p.lang;rec.interimResults=false;b.classList.add('on');
   rec.onresult=function(e){$('t').value=(($('t').value?$('t').value+' ':'')+e.results[0][0].transcript).trim()};
   rec.onend=function(){b.classList.remove('on');rec=null;if($('t').value.trim())$('f').requestSubmit()};
@@ -237,9 +289,9 @@ function memList(){var m=$('mems');m.innerHTML='';
   S.mem.forEach(function(t,i){var d=document.createElement('div');d.className='mem';d.innerHTML='<span>'+esc(t)+'</span><button aria-label="Delete memory">✕</button>';
     d.querySelector('button').onclick=function(){S.mem.splice(i,1);save();memList()};m.appendChild(d)})}
 function open(){$('sher').value=S.p.her;$('sme').value=S.p.me;$('stone').value=S.p.tone;$('slang').value=S.p.lang;$('svoice').value=S.p.vg;$('scode').value=S.p.code;paintHead();memList();$('panel').classList.add('open')}
-function close(){S.p.her=$('sher').value.trim()||'Noor';S.p.me=$('sme').value.trim();S.p.tone=$('stone').value;S.p.lang=$('slang').value;S.p.vg=$('svoice').value;S.p.code=$('scode').value;save();paintHead();$('panel').classList.remove('open');if(!S.chat.length)render()}
-$('vtest').onclick=function(){S.p.vg=$('svoice').value;S.p.lang=$('slang').value;
-  var s={'bn-BD':'আমি তোমার পাশে আছি।','ar-SA':'أنا هنا معك.'}[S.p.lang]||'Hi, I am '+($('sher').value.trim()||'Noor')+'. This is how I sound.';speak(s,true)};
+function close(){S.p.her=$('sher').value.trim()||DEFAULT_HER;S.p.me=$('sme').value.trim();S.p.tone=$('stone').value;S.p.lang=$('slang').value;S.p.vg=$('svoice').value;S.p.code=$('scode').value;save();paintHead();$('panel').classList.remove('open');if(!S.chat.length)render()}
+$('vtest').onclick=function(){unlockAudio();S.p.vg=$('svoice').value;S.p.lang=$('slang').value;S.p.code=$('scode').value;
+  var s={'bn-BD':'আমি তোমার পাশে আছি।','ar-SA':'أنا هنا معك.'}[S.p.lang]||'Hi, I am '+($('sher').value.trim()||DEFAULT_HER)+'. This is how I sound.';speak(s,true)};
 $('sbtn').onclick=open;$('close').onclick=close;$('panel').addEventListener('click',function(e){if(e.target.id==='panel')close()});
 $('mnew').addEventListener('keydown',function(e){if(e.key==='Enter'&&this.value.trim()){S.mem.push(this.value.trim().slice(0,200));this.value='';save();memList()}});
 $('exp').onclick=function(){var t=S.chat.map(function(m){return (m.role==='user'?'Me':S.p.her)+' ['+new Date(m.t).toLocaleString()+']: '+(m.img?'[photo] ':'')+m.content}).join('\n\n');
