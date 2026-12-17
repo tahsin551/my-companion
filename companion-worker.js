@@ -63,8 +63,18 @@ export async function companion(req, env) {
       if (!r.ok) return json({ error: (j.error && j.error.message) || 'The AI service refused the request' }, 502);
       reply = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
     } else if (env.AI) {
-      const r = await env.AI.run(env.MODEL || '@cf/meta/llama-3.1-8b-instruct', { messages, max_tokens: 500, temperature: 0.85 });
-      reply = r.response;
+      /* Cloudflare retired llama-3.1-8b-instruct on 2026-05-30. Try the main model, then a backup. */
+      const tryModels = [env.MODEL, '@cf/zai-org/glm-4.7-flash', '@cf/qwen/qwen3-30b-a3b-fp8']
+        .filter((m, i, a) => m && !/llama-3(\.1)?-(8|70)b/.test(m) && a.indexOf(m) === i);
+      let lastErr = null;
+      for (const m of tryModels) {
+        try {
+          const r = await env.AI.run(m, { messages, max_tokens: 1200, temperature: 0.85 });
+          reply = (r && r.response) || (r && r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || '';
+          if (reply) break;
+        } catch (e) { lastErr = e; }
+      }
+      if (!reply && lastErr) throw lastErr;
     } else {
       return json({ error: 'No AI is connected. Add OPENROUTER_KEY, or an AI binding.' }, 500);
     }
